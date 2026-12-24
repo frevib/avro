@@ -1,0 +1,17 @@
+{
+  "namespace": "example.avro",
+  "protocol": "Failures",
+  "types": [
+    {
+      "type": "error",
+      "name": "Rejected",
+      "fields": [
+        {
+          "name": "reason",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "messages": {}
+}

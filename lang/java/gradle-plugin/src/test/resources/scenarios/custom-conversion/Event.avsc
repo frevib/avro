@@ -1,0 +1,18 @@
+{
+  "namespace": "test",
+  "type": "record",
+  "name": "Event",
+  "fields": [
+    {
+      "name": "name",
+      "type": "string"
+    },
+    {
+      "name": "timezone",
+      "type": {
+        "type": "string",
+        "logicalType": "timezone"
+      }
+    }
+  ]
+}

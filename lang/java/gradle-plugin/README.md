@@ -82,6 +82,28 @@ Use `createNullSafeAnnotations = true` and Java getters will be annotated with
 `@org.jetbrains.annotations.NotNull`/ `@org.jetbrains.annotations.Nullable`. This way
 Kotlin will recognize which value is nullable.
 
+#### How do I use custom conversions, logical type factories or Velocity tools?
+Name the classes in the `avro` extension and provide them through a dependency of the project, either another module
+of the build or a JAR:
+
+```kotlin
+dependencies {
+    implementation(project(":custom-conversions"))
+}
+
+avro {
+    customConversions = listOf("com.example.TimeZoneConversion")
+    customLogicalTypeFactories = listOf("com.example.TimeZoneLogicalTypeFactory")
+    velocityToolsClassesNames = listOf("com.example.CommentGenerator")
+}
+```
+
+The classes are loaded from the `runtimeClasspath` configuration (`testRuntimeClasspath` for the test schemas). They
+cannot live in the same project as the schemas: its classes are compiled only after the code is generated.
+
+The Java classes are generated with the Avro compiler that comes with the plugin, whichever Avro version the project
+itself depends on.
+
 #### I get my Avro schemas from a Maven dependency, how can I add JAR files that contain schemas?
 Use `Configuration` to get a reference to the JAR files and add to `sourceZipFiles`: 
 

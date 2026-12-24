@@ -36,6 +36,10 @@
   <properties>
     <main.basedir>${project.parent.parent.basedir}</main.basedir>
     <pluginTestingVersion>3.3.0</pluginTestingVersion>
+    <!-- Gradle builds this module and tracks its own inputs. The Maven build cache only sees this POM, so it would
+         restore an earlier result after the Kotlin sources changed. -->
+    <maven.build.cache.skipCache>true</maven.build.cache.skipCache>
+    <maven.build.cache.skipSave>true</maven.build.cache.skipSave>
   </properties>
 
   <!-- Relocation https://maven.apache.org/guides/mini/guide-relocation.html -->

@@ -275,6 +275,105 @@ class CompileAvroSchemaTaskTest {
     assertFalse(extendLine.contains("org.apache.avro.specific.SpecificRecordBase"))
   }
 
+  @Test
+  fun `schema that references an undefined type fails naming that type`() {
+    // given
+    val tempAvroSrcDir = tempDir.resolve("src/main/avro").createDirectories()
+
+    tempDir.resolve("settings.gradle.kts").writeText("")
+    tempDir
+        .resolve("build.gradle.kts")
+        .writeText(
+            """
+            plugins {
+                id("eu.eventloopsoftware.avro-gradle-plugin")
+            }
+            """
+                .trimIndent()
+        )
+    tempAvroSrcDir
+        .resolve("Order.avsc")
+        .writeText(
+            """
+            {
+              "namespace": "example.avro",
+              "type": "record",
+              "name": "Order",
+              "fields": [
+                {
+                  "name": "customer",
+                  "type": "example.avro.Customer"
+                }
+              ]
+            }
+            """
+                .trimIndent()
+        )
+
+    // when
+    val result =
+        GradleRunner.create()
+            .withProjectDir(tempDir.toFile())
+            .withArguments("avroGenerateJavaClasses")
+            .withPluginClasspath()
+            .forwardOutput()
+            .buildAndFail()
+
+    // then
+    assertEquals(TaskOutcome.FAILED, result.task(":avroGenerateJavaClasses")?.outcome)
+    assertTrue(result.output.contains("Undefined schema: example.avro.Customer"))
+  }
+
+  @Test
+  fun `schema file that is not valid JSON fails with the parse error`() {
+    // given
+    val tempAvroSrcDir = tempDir.resolve("src/main/avro").createDirectories()
+
+    tempDir.resolve("settings.gradle.kts").writeText("")
+    tempDir
+        .resolve("build.gradle.kts")
+        .writeText(
+            """
+            plugins {
+                id("eu.eventloopsoftware.avro-gradle-plugin")
+            }
+            """
+                .trimIndent()
+        )
+    tempAvroSrcDir
+        .resolve("Order.avsc")
+        .writeText(
+            """
+            {
+              "namespace": "example.avro",
+              "type": "record",
+              "name": "Order",
+              "fields": [
+                {
+                  "name": "id",
+                  "type": "string"
+                },,
+              ]
+            }
+            """
+                .trimIndent()
+        )
+
+    // when
+    val result =
+        GradleRunner.create()
+            .withProjectDir(tempDir.toFile())
+            .withArguments("avroGenerateJavaClasses")
+            .withPluginClasspath()
+            .forwardOutput()
+            .buildAndFail()
+
+    // then
+    assertEquals(TaskOutcome.FAILED, result.task(":avroGenerateJavaClasses")?.outcome)
+    assertTrue(result.output.contains("Unexpected character"))
+    assertFalse(result.output.contains("NoClassDefFoundError"))
+  }
+
   private fun assertFilesExist(directory: Path, expectedFiles: Set<String>) {
     assertTrue(directory.exists(), "Directory $directory does not exist")
     assertTrue(expectedFiles.isNotEmpty())

@@ -44,17 +44,15 @@ abstract class AvroGradlePluginExtension @Inject constructor(objects: ObjectFact
   /** The output directory for the generated Java code. */
   val outputDirectory: Property<String> = objects.property(String::class.java).convention("generated-sources-avro")
 
-    /**
-     * The source test directory containing Avro schema files.
-     *
-     * <p>
-     * Defaults to {@code src/main/avro}.
-     */
+  /**
+   * The source test directory containing Avro schema files.
+   *
+   * <p>
+   * Defaults to {@code src/main/avro}.
+   */
   val testSourceDirectory: Property<String> = objects.property(String::class.java).convention("src/test/avro")
 
-  /**
-   * The output directory for the generated test Java code.
-   */
+  /** The output directory for the generated test Java code. */
   val testOutputDirectory: Property<String> =
       objects.property(String::class.java).convention("generated-test-sources-avro")
 
@@ -74,13 +72,13 @@ abstract class AvroGradlePluginExtension @Inject constructor(objects: ObjectFact
    */
   val includedSchemaFiles: SetProperty<String> = objects.setProperty(String::class.java).convention(setOf("**/*.avsc"))
 
-    /**
-     * A set of Ant-like exclusion patterns used to prevent certain AVSC files from being processed. By default, this set is
-     * empty such that no files are excluded.
-     *
-     * @parameter
-     */
-    val excludedSchemaFiles: SetProperty<String> = objects.setProperty(String::class.java).convention(emptySet())
+  /**
+   * A set of Ant-like exclusion patterns used to prevent certain AVSC files from being processed. By default, this set
+   * is empty such that no files are excluded.
+   *
+   * @parameter
+   */
+  val excludedSchemaFiles: SetProperty<String> = objects.setProperty(String::class.java).convention(emptySet())
 
   /**
    * A set of Ant-like inclusion patterns used to select files from the source directory for processing. The default
@@ -91,13 +89,13 @@ abstract class AvroGradlePluginExtension @Inject constructor(objects: ObjectFact
   val includedProtocolFiles: SetProperty<String> =
       objects.setProperty(String::class.java).convention(setOf("**/*.avpr"))
 
-    /**
-     * A set of Ant-like exclusion patterns used to prevent certain files from being processed. By default, this set is
-     * empty such that no files are excluded.
-     *
-     * @parameter
-     */
-    val excludedProtocolFiles: SetProperty<String> = objects.setProperty(String::class.java).convention(emptySet())
+  /**
+   * A set of Ant-like exclusion patterns used to prevent certain files from being processed. By default, this set is
+   * empty such that no files are excluded.
+   *
+   * @parameter
+   */
+  val excludedProtocolFiles: SetProperty<String> = objects.setProperty(String::class.java).convention(emptySet())
 
   /**
    * The Java type to use for Avro strings. May be one of CharSequence, String or Utf8. String by default.

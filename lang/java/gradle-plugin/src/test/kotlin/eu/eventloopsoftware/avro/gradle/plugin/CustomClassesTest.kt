@@ -1,0 +1,233 @@
+/*
+* Licensed to the Apache Software Foundation (ASF) under one
+* or more contributor license agreements.  See the NOTICE file
+* distributed with this work for additional information
+* regarding copyright ownership.  The ASF licenses this file
+* to you under the Apache License, Version 2.0 (the
+* "License"); you may not use this file except in compliance
+* with the License.  You may obtain a copy of the License at
+*
+*     https://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+package eu.eventloopsoftware.avro.gradle.plugin
+
+import java.nio.file.Path
+import kotlin.io.path.*
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
+import org.junit.jupiter.api.io.TempDir
+
+/**
+ * Classes that the Avro compiler loads by name (conversions, logical type factories and Velocity tools) come from
+ * another module of the build, which is how a real project provides them.
+ *
+ * Each test build has two modules: `custom-classes` holds those classes and the root project generates code with them.
+ */
+@ExperimentalPathApi
+class CustomClassesTest {
+
+  @TempDir lateinit var projectDir: Path
+
+  @Test
+  fun `custom conversion and logical type factory from another module are applied to the generated class`() {
+    // given
+    writeProject(
+        """
+        avro {
+            customConversions = listOf("org.example.custom.TimeZoneConversion")
+            customLogicalTypeFactories = listOf("org.example.custom.TimeZoneLogicalTypeFactory")
+        }
+        """
+    )
+    copyScenario("custom-conversion/Event.avsc", "src/main/avro/Event.avsc")
+
+    // when
+    val result = runner("compileJava").build()
+
+    // then
+    assertEquals(TaskOutcome.SUCCESS, result.task(":avroGenerateJavaClasses")?.outcome)
+    assertEquals(TaskOutcome.SUCCESS, result.task(":compileJava")?.outcome)
+
+    val event = generatedSource("test/Event.java")
+    assertContains(event, "java.util.TimeZone timezone;")
+    assertContains(event, "addLogicalTypeConversion(new org.example.custom.TimeZoneConversion());")
+  }
+
+  @Test
+  fun `custom conversion from a project on an older Avro and Avro compiler is applied by the compiler the plugin ships`() {
+    // given
+    writeProject(
+        """
+        dependencies {
+            implementation("org.apache.avro:avro-compiler:1.11.5")
+        }
+
+        avro {
+            customConversions = listOf("org.example.custom.TimeZoneConversion")
+            customLogicalTypeFactories = listOf("org.example.custom.TimeZoneLogicalTypeFactory")
+        }
+        """,
+        avroVersion = "1.11.5",
+    )
+    copyScenario("custom-conversion/Event.avsc", "src/main/avro/Event.avsc")
+
+    // when
+    val result = runner("compileJava").build()
+
+    // then
+    assertEquals(TaskOutcome.SUCCESS, result.task(":avroGenerateJavaClasses")?.outcome)
+    assertEquals(TaskOutcome.SUCCESS, result.task(":compileJava")?.outcome)
+    assertContains(generatedSource("test/Event.java"), "java.util.TimeZone timezone;")
+  }
+
+  @Test
+  fun `logical type factory removed from the configuration no longer applies in the next build`() {
+    // given
+    writeProject(
+        """
+        avro {
+            customLogicalTypeFactories = listOf("org.example.custom.TimeZoneLogicalTypeFactory")
+        }
+        """
+    )
+    copyScenario("custom-conversion/Event.avsc", "src/main/avro/Event.avsc")
+    runner("avroGenerateJavaClasses").build()
+    assertContains(generatedSource("test/Event.java"), "new org.example.custom.TimeZoneLogicalTypeFactory()")
+
+    // when
+    writeProject("")
+    val result = runner("avroGenerateJavaClasses").build()
+
+    // then
+    assertEquals(TaskOutcome.SUCCESS, result.task(":avroGenerateJavaClasses")?.outcome)
+    assertFalse(generatedSource("test/Event.java").contains("TimeZoneLogicalTypeFactory"))
+  }
+
+  @Test
+  fun `velocity tool from another module is available to the templates`() {
+    // given
+    val templates = projectDir.resolve("templates")
+    writeProject(
+        """
+        avro {
+            templateDirectory = "$templates/"
+            velocityToolsClassesNames = listOf("org.example.custom.CommentGenerator")
+        }
+        """
+    )
+    copyScenario("custom-conversion/Event.avsc", "src/main/avro/Event.avsc")
+    copyScenario("velocity-tools/templates/record.vm", "templates/record.vm")
+
+    // when
+    val result = runner("avroGenerateJavaClasses").build()
+
+    // then
+    assertEquals(TaskOutcome.SUCCESS, result.task(":avroGenerateJavaClasses")?.outcome)
+    assertContains(generatedSource("test/Event.java"), "/** Comment generated by a custom Velocity tool. */")
+  }
+
+  @Test
+  fun `custom conversion missing from the runtime classpath fails naming the class and the classpath`() {
+    // given
+    writeProject(
+        """
+        avro {
+            customConversions = listOf("org.example.custom.MissingConversion")
+        }
+        """
+    )
+    copyScenario("custom-conversion/Event.avsc", "src/main/avro/Event.avsc")
+
+    // when
+    val result = runner("avroGenerateJavaClasses").buildAndFail()
+
+    // then
+    assertContains(result.output, "org.example.custom.MissingConversion")
+    assertContains(result.output, "runtimeClasspath")
+  }
+
+  private fun writeProject(configuration: String, avroVersion: String = AVRO_VERSION) {
+    projectDir
+        .resolve("settings.gradle.kts")
+        .writeText(
+            """
+            rootProject.name = "custom-classes-scenario"
+            include("custom-classes")
+            """
+                .trimIndent()
+        )
+
+    SCENARIOS.resolve("custom-classes")
+        .copyToRecursively(projectDir.resolve("custom-classes"), overwrite = true, followLinks = false)
+    projectDir
+        .resolve("custom-classes/build.gradle.kts")
+        .writeText(
+            """
+            plugins {
+                `java-library`
+            }
+
+            repositories {
+                mavenCentral()
+            }
+
+            dependencies {
+                implementation("org.apache.avro:avro:$avroVersion")
+            }
+            """
+                .trimIndent()
+        )
+
+    projectDir
+        .resolve("build.gradle.kts")
+        .writeText(
+            """
+            plugins {
+                id("eu.eventloopsoftware.avro-gradle-plugin")
+            }
+
+            repositories {
+                mavenCentral()
+            }
+
+            dependencies {
+                implementation("org.apache.avro:avro:$avroVersion")
+                implementation(project(":custom-classes"))
+            }
+
+            """
+                .trimIndent() + configuration.trimIndent()
+        )
+  }
+
+  private fun copyScenario(source: String, target: String) {
+    val targetFile = projectDir.resolve(target)
+    targetFile.parent.createDirectories()
+    SCENARIOS.resolve(source).copyTo(targetFile)
+  }
+
+  private fun runner(vararg arguments: String): GradleRunner =
+      GradleRunner.create()
+          .withProjectDir(projectDir.toFile())
+          .withArguments(*arguments, "--stacktrace")
+          .withPluginClasspath()
+          .forwardOutput()
+
+  private fun generatedSource(relativePath: String): String =
+      projectDir.resolve("build/generated-sources-avro").resolve(relativePath).readText()
+
+  private companion object {
+    val SCENARIOS: Path = Path.of("src/test/resources/scenarios")
+    const val AVRO_VERSION = "1.12.1"
+  }
+}

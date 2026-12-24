@@ -83,9 +83,7 @@ abstract class AvroGradlePlugin : Plugin<Project> {
             extension.sourceDirectory,
         )
 
-        compileSchemaTask.runtimeClassPathFileCollection.from(
-            project.configurations.getByName("runtimeClasspath")
-        )
+        compileSchemaTask.runtimeClassPathFileCollection.from(project.configurations.getByName("runtimeClasspath"))
       }
 
   private fun registerSchemaTestTask(extension: AvroGradlePluginExtension, project: Project) =
@@ -93,10 +91,10 @@ abstract class AvroGradlePlugin : Plugin<Project> {
           "avroGenerateTestJavaClasses",
           CompileAvroSchemaTask::class.java,
       ) { compileSchemaTask ->
-          val includesAvsc: Set<String> = extension.includedSchemaFiles.get()
-          val excludesAvsc: Set<String> = extension.excludedSchemaFiles.get()
-          val includesProtocol: Set<String> = extension.includedProtocolFiles.get()
-          val excludesProtocol: Set<String> = extension.excludedProtocolFiles.get()
+        val includesAvsc: Set<String> = extension.includedSchemaFiles.get()
+        val excludesAvsc: Set<String> = extension.excludedSchemaFiles.get()
+        val includesProtocol: Set<String> = extension.includedProtocolFiles.get()
+        val excludesProtocol: Set<String> = extension.excludedProtocolFiles.get()
 
         addProperties(compileSchemaTask, extension, project, extension.testOutputDirectory)
 
@@ -117,9 +115,7 @@ abstract class AvroGradlePlugin : Plugin<Project> {
             extension.testSourceDirectory,
         )
 
-        compileSchemaTask.runtimeClassPathFileCollection.from(
-            project.configurations.getByName("testRuntimeClasspath")
-        )
+        compileSchemaTask.runtimeClassPathFileCollection.from(project.configurations.getByName("testRuntimeClasspath"))
       }
 
   private fun addProperties(
